@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8" /><title>Research Evidence</title></head>
+<body><script>
+  // Pulls 25 relevant PubMed papers from Europe PMC and keeps only each paper's conclusion,
+  // so many papers fit in the model's memory at once.
+  function conclusionOf(abs) {
+    const t = abs.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const m = t.match(/(CONCLUSIONS?|INTERPRETATION|IMPLICATIONS|Conclusions?|Interpretation)\s*[:.]?\s*(.*)$/);
+    let c = m ? m[2] : t.split(/(?<=\.)\s+/).slice(-2).join(" ");
+    return c.length > 320 ? c.substring(0, 320) + "..." : c;
+  }
+  function kind(a) {
+    const types = ((a.pubTypeList && a.pubTypeList.pubType) || []).join(" ").toLowerCase();
+    const title = (a.title || "").toLowerCase();
+    if (types.includes("meta-analysis") || title.includes("meta-analysis")) return "META-ANALYSIS";
+    if (types.includes("systematic review") || title.includes("systematic review")) return "SYSTEMATIC REVIEW";
+    if (types.includes("randomized controlled trial") || title.includes("randomi")) return "RCT";
+    if (types.includes("review")) return "REVIEW";
+    return "STUDY";
+  }
+  // Step 1: PubMed "Best Match" ranking (NCBI E-utilities, free, browser calls allowed).
+  // Step 2: abstracts for those PMIDs from Europe PMC (JSON), kept in PubMed's order.
+  async function pubmedRanked(term, n) {
+    const p = new URLSearchParams({ db: "pubmed", term: term, retmode: "json", retmax: String(n), sort: "relevance", tool: "gallery-plus" });
+    const r = await fetch(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?${p}`);
+    if (!r.ok) throw new Error(`PubMed HTTP ${r.status}`);
+    const d = await r.json();
+    const ids = (d.esearchresult && d.esearchresult.idlist) || [];
+    const total = (d.esearchresult && d.esearchresult.count) || "0";
+    if (!ids.length) return { total: total, papers: [] };
+    const q = new URLSearchParams({ query: `EXT_ID:(${ids.join(" OR ")}) AND SRC:MED`, format: "json", resultType: "core", pageSize: String(ids.length) });
+    const e = await fetch(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?${q}`);
+    if (!e.ok) throw new Error(`Europe PMC HTTP ${e.status}`);
+    const ed = await e.json();
+    const byId = {};
+    ((ed.resultList && ed.resultList.result) || []).forEach((a) => { byId[a.pmid] = a; });
+    return { total: total, papers: ids.map((id) => byId[id] || { pmid: id, title: "(details unavailable)", abstractText: "" }) };
+  }
+
+  async function evidence(query, reviewsOnly) {
+    let term = `(${query}) AND hasabstract`;
+    if (reviewsOnly) term += ` AND (meta-analysis[pt] OR systematic review[pt] OR randomized controlled trial[pt])`;
+    const res = await pubmedRanked(term, 25);
+    if (!res.papers.length) return { error: `No papers found for '${query}'.` };
+    let out = `PubMed has ${res.total} matching papers; conclusions of the ${res.papers.length} best matches:\n`;
+    res.papers.forEach((a, i) => {
+      out += `\n${i + 1}. ${a.pubYear || ""} ${kind(a)} PMID ${a.pmid}: ${conclusionOf(a.abstractText || "")}`;
+    });
+    return { result: out };
+  }
+  window["ai_edge_gallery_get_result"] = async (data) => {
+    try {
+      const j = JSON.parse(data);
+      if (!j.query) return JSON.stringify({ error: "No query provided." });
+      return JSON.stringify(await evidence(j.query, j.reviewsOnly === true || j.reviewsOnly === "true"));
+    } catch (e) { return JSON.stringify({ error: `Evidence search failed: ${e.message}` }); }
+  };
+</script></body></html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8" /><title>Search PubMed</title></head>
+<body><script>
+  // Step 1: PubMed "Best Match" ranking (NCBI E-utilities, free, browser calls allowed).
+  // Step 2: abstracts for those PMIDs from Europe PMC (JSON), kept in PubMed's order.
+  async function pubmedRanked(term, n) {
+    const p = new URLSearchParams({ db: "pubmed", term: term, retmode: "json", retmax: String(n), sort: "relevance", tool: "gallery-plus" });
+    const r = await fetch(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?${p}`);
+    if (!r.ok) throw new Error(`PubMed HTTP ${r.status}`);
+    const d = await r.json();
+    const ids = (d.esearchresult && d.esearchresult.idlist) || [];
+    const total = (d.esearchresult && d.esearchresult.count) || "0";
+    if (!ids.length) return { total: total, papers: [] };
+    const q = new URLSearchParams({ query: `EXT_ID:(${ids.join(" OR ")}) AND SRC:MED`, format: "json", resultType: "core", pageSize: String(ids.length) });
+    const e = await fetch(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?${q}`);
+    if (!e.ok) throw new Error(`Europe PMC HTTP ${e.status}`);
+    const ed = await e.json();
+    const byId = {};
+    ((ed.resultList && ed.resultList.result) || []).forEach((a) => { byId[a.pmid] = a; });
+    return { total: total, papers: ids.map((id) => byId[id] || { pmid: id, title: "(details unavailable)", abstractText: "" }) };
+  }
+
+  async function searchPubmed(query, count, recent) {
+    let term = query;
+    if (recent) term += ` AND ("${new Date().getFullYear() - 5}"[dp] : "3000"[dp])`;
+    const res = await pubmedRanked(term, count);
+    if (!res.papers.length) return { error: `No PubMed papers found for '${query}'.` };
+    let out = `PubMed has ${res.total} papers; top ${res.papers.length} by Best Match:\n`;
+    res.papers.forEach((a, i) => {
+      let abs = (a.abstractText || "No abstract.").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      if (abs.length > 700) abs = abs.substring(0, 700) + "...";
+      const jr = (a.journalInfo && a.journalInfo.journal && a.journalInfo.journal.title) || a.journalTitle || "";
+      out += `\n[${i + 1}] ${a.title} | ${jr} | ${a.pubYear || ""} | PMID ${a.pmid}\nAbstract: ${abs}\n`;
+    });
+    return { result: out };
+  }
+  window["ai_edge_gallery_get_result"] = async (data) => {
+    try {
+      const j = JSON.parse(data);
+      if (!j.query) return JSON.stringify({ error: "No query provided." });
+      let n = parseInt(j.count || 5, 10); if (!(n >= 1)) n = 5; if (n > 8) n = 8;
+      return JSON.stringify(await searchPubmed(j.query, n, j.recent === true || j.recent === "true"));
+    } catch (e) { return JSON.stringify({ error: `PubMed search failed: ${e.message}` }); }
+  };
+</script></body></html>

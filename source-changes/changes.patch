@@ -1,0 +1,174 @@
+diff --git a/Android/src/app/src/main/AndroidManifest.xml b/Android/src/app/src/main/AndroidManifest.xml
+index 6ab7d5c..cb6492d 100644
+--- a/Android/src/app/src/main/AndroidManifest.xml
++++ b/Android/src/app/src/main/AndroidManifest.xml
+@@ -116,6 +116,11 @@
+                 android:resource="@xml/file_paths" />
+         </provider>
+ 
++        <service
++            android:name="com.google.ai.edge.gallery.AnswerKeepAliveService"
++            android:foregroundServiceType="dataSync"
++            android:exported="false" />
++
+         <service
+             android:name="androidx.work.impl.foreground.SystemForegroundService"
+             android:foregroundServiceType="dataSync"
+diff --git a/Android/src/app/src/main/java/com/google/ai/edge/gallery/GalleryApplication.kt b/Android/src/app/src/main/java/com/google/ai/edge/gallery/GalleryApplication.kt
+index 642b2e2..95fdf69 100644
+--- a/Android/src/app/src/main/java/com/google/ai/edge/gallery/GalleryApplication.kt
++++ b/Android/src/app/src/main/java/com/google/ai/edge/gallery/GalleryApplication.kt
+@@ -41,6 +41,7 @@ class GalleryApplication : Application() {
+       return
+     }
+     super.onCreate()
++    AnswerKeepAlive.init(this)
+     registerComponentCallbacks(ttsMemoryTrimCallbacks)
+     // Initialize the notification schedule manager to load the scheduled notifications from the
+     // disk.
+diff --git a/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/agentchat/AgentChatSamplingParamsManager.kt b/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/agentchat/AgentChatSamplingParamsManager.kt
+index 6ba51ba..9732885 100644
+--- a/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/agentchat/AgentChatSamplingParamsManager.kt
++++ b/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/agentchat/AgentChatSamplingParamsManager.kt
+@@ -113,17 +113,17 @@ fun Model.setupAgentSkillTopK(): Boolean {
+   var configValuesChanged = false
+   val newConfigValues = this.configValues.toMutableMap()
+   if (!this.agentSkillTopKAdjusted) {
+-    if (newConfigValues[ConfigKeys.TOPK.label] != 1f) {
+-      newConfigValues[ConfigKeys.TOPK.label] = 1f
+-      this.agentSkillTopK = 1f
++    if (newConfigValues[ConfigKeys.TOPK.label] != 40f) {
++      newConfigValues[ConfigKeys.TOPK.label] = 40f
++      this.agentSkillTopK = 40f
+       this.configValues = newConfigValues
+       configValuesChanged = true
+-    } else if (this.agentSkillTopK != 1f) {
+-      // Handles the edge case where configValues[TOPK] is already 1f on entry, but
+-      // agentSkillTopK in memory (agentSkillTopKMap) is not yet initialized to 1f. For example,
++    } else if (this.agentSkillTopK != 40f) {
++      // Handles the edge case where configValues[TOPK] is already 40f on entry, but
++      // agentSkillTopK in memory (agentSkillTopKMap) is not yet initialized to 40f. For example,
+       // this can happen when entering Agent Chat (setupAgentSkillTopK()) on a model whose
+-      // general TopK is already 1f.
+-      this.agentSkillTopK = 1f
++      // general TopK is already 40f.
++      this.agentSkillTopK = 40f
+     }
+   } else {
+     val currentSkillTopK = this.agentSkillTopK
+diff --git a/Android/src/app/src/main/java/com/google/ai/edge/gallery/data/Config.kt b/Android/src/app/src/main/java/com/google/ai/edge/gallery/data/Config.kt
+index 1b3cfc2..1e91435 100644
+--- a/Android/src/app/src/main/java/com/google/ai/edge/gallery/data/Config.kt
++++ b/Android/src/app/src/main/java/com/google/ai/edge/gallery/data/Config.kt
+@@ -21,7 +21,7 @@ import com.google.ai.edge.gallery.R
+ import kotlin.math.abs
+ 
+ private const val MIN_MAX_TOKEN = 100
+-private const val MAX_MAX_TOKEN = 4096
++private const val MAX_MAX_TOKEN = 32768
+ private const val MIN_TOPK = 1
+ private const val MAX_TOPK = 100
+ private const val MIN_TOPP = 0.0f
+diff --git a/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatPanel.kt b/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatPanel.kt
+index c68aefb..208f888 100644
+--- a/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatPanel.kt
++++ b/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatPanel.kt
+@@ -177,7 +177,7 @@ fun ChatPanel(
+   val messages = uiState.messagesByModel[selectedModel.name] ?: listOf()
+   val modelInitStatus by selectedModel.initStatusFlow.collectAsState()
+   val isLiveMetricsFlagEnabled = false
+-  val isTextFileInputEnabled = false
++  val isTextFileInputEnabled = true
+   val isLiveMetricsSupported = isLiveMetricsFlagEnabled && !selectedModel.isAiCore
+   val hasLiveMetrics by
+     remember(viewModel, selectedModel.name, isLiveMetricsSupported) {
+diff --git a/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatViewModel.kt b/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatViewModel.kt
+index b03b3ce..2dcc92b 100644
+--- a/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatViewModel.kt
++++ b/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatViewModel.kt
+@@ -904,6 +904,7 @@ abstract class ChatViewModel(
+ 
+   fun setInProgress(inProgress: Boolean) {
+     _uiState.update { it.copy(inProgress = inProgress) }
++    com.google.ai.edge.gallery.AnswerKeepAlive.set(inProgress)
+   }
+ 
+   fun setIsResettingSession(isResettingSession: Boolean) {
+diff --git a/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatModelHelper.kt b/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatModelHelper.kt
+index d1cd7ed..8811c0b 100644
+--- a/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatModelHelper.kt
++++ b/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatModelHelper.kt
+@@ -128,9 +128,14 @@ object LlmChatModelHelper : LlmModelHelper {
+     // Prepare options.
+     val maxTokens =
+       model.getIntConfigValue(key = ConfigKeys.MAX_TOKENS, defaultValue = DEFAULT_MAX_TOKEN)
++    // Gallery+: when the model runs on CPU, encode images on CPU too. A long GPU vision job on the
++    // Note 20 starved the display (SurfaceFlinger watchdog reboot, then a UI-freeze ANR).
+     val visionBackend =
+-      when (model.currentVisionAccelerator) {
+-        Accelerator.CPU -> Backend.CPU()
++      when (
++        if (model.currentAccelerator == Accelerator.CPU) Accelerator.CPU
++        else model.currentVisionAccelerator
++      ) {
++        Accelerator.CPU -> Backend.CPU(4)
+         Accelerator.GPU -> Backend.GPU()
+         Accelerator.NPU -> Backend.NPU(nativeLibraryDir = context.applicationInfo.nativeLibraryDir)
+         Accelerator.TPU -> Backend.NPU(nativeLibraryDir = context.applicationInfo.nativeLibraryDir)
+@@ -140,7 +145,7 @@ object LlmChatModelHelper : LlmModelHelper {
+     val shouldEnableAudio = supportAudio
+     val preferredBackend =
+       when (model.currentAccelerator ?: Accelerator.GPU) {
+-        Accelerator.CPU -> Backend.CPU()
++        Accelerator.CPU -> Backend.CPU(4)
+         Accelerator.GPU -> Backend.GPU()
+         Accelerator.NPU -> Backend.NPU(nativeLibraryDir = context.applicationInfo.nativeLibraryDir)
+         Accelerator.TPU -> Backend.NPU(nativeLibraryDir = context.applicationInfo.nativeLibraryDir)
+@@ -153,7 +158,7 @@ object LlmChatModelHelper : LlmModelHelper {
+         modelPath = modelPath,
+         backend = preferredBackend,
+         visionBackend = if (shouldEnableImage) visionBackend else null, // must be GPU for Gemma 3n
+-        audioBackend = if (shouldEnableAudio) Backend.CPU() else null, // must be CPU for Gemma 3n
++        audioBackend = if (shouldEnableAudio) Backend.CPU(4) else null, // must be CPU for Gemma 3n
+         maxNumTokens = maxTokens,
+         cacheDir =
+           if (modelPath.startsWith("/data/local/tmp"))
+diff --git a/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatViewModel.kt b/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatViewModel.kt
+index 0f9e6a5..6c4f469 100644
+--- a/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatViewModel.kt
++++ b/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatViewModel.kt
+@@ -265,7 +265,7 @@ open class LlmChatViewModelBase(
+           fileAttachmentsContext.isNotEmpty() && input.isNotBlank() ->
+             "$input\n\n$fileAttachmentsContext"
+           fileAttachmentsContext.isNotEmpty() -> fileAttachmentsContext
+-          else -> input
++          else -> com.google.ai.edge.gallery.PubMedRetriever.maybeAugment(input) ?: input
+         }
+ 
+       val enableThinking =
+diff --git a/Android/src/app/src/main/res/values/strings.xml b/Android/src/app/src/main/res/values/strings.xml
+index e368444..0780ef2 100644
+--- a/Android/src/app/src/main/res/values/strings.xml
++++ b/Android/src/app/src/main/res/values/strings.xml
+@@ -55,7 +55,7 @@
+   <string name="aichat_initializing_title" translatable="true" description="Status indicator when initializing model. [CHAR_LIMIT=31]">Initializing model</string>
+   <string name="aichat_initializing_content" translatable="true" description="Loading message shown while a chat or translator session is initializing. [CHAR_LIMIT=110]">Sit tight, this can take up to 1 minute</string>
+   <string name="app_intro" translatable="true" description="Introduction text shown on the home screen. [CHAR_LIMIT=90]">Explore a world of amazing on-device models from</string>
+-  <string name="app_name" translatable="false">Google AI Edge Gallery</string>
++  <string name="app_name" translatable="false">Gallery+ (MedGemma)</string>
+   <string name="app_name_first_part" translatable="false">Google AI</string>
+   <string name="app_name_second_part" translatable="false">Edge Gallery</string>
+   <string name="askimage_emptystate_title" translatable="false">Ask Image</string>
+diff --git a/Android/src/gradle/libs.versions.toml b/Android/src/gradle/libs.versions.toml
+index 9f4c420..ccf09be 100644
+--- a/Android/src/gradle/libs.versions.toml
++++ b/Android/src/gradle/libs.versions.toml
+@@ -20,7 +20,7 @@ webkit = "1.14.0"
+ protobuf = "0.10.0"
+ protobufJavaLite = "4.26.1"
+ #noinspection GradleDependency
+-litertlm = "0.18.1"
++litertlm = "0.20.1"
+ commonmark = "1.0.0-alpha02"
+ richtext = "1.0.0-alpha02"
+ cameraX = "1.4.2"
