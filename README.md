@@ -36,15 +36,21 @@ This is Google's open-source **AI Edge Gallery** app (version 1.0.23, Apache 2.0
 1. Open **Gallery+ (MedGemma)**.
 2. Go to the **Models** screen and tap **Import model** (the button at the bottom right).
 3. Choose **medgemma-2-e4b-it.litertlm** from Download.
-4. Set **Max tokens: 16384**, **Temperature: 0.3** and **Support image: ON**, then confirm. The import copies the file (a few minutes).
+4. Use these settings, then tap **Import** (the import copies the file, a few minutes):
+   - **Max tokens: 16384** (fixed at import; to change it later, delete the model and import again)
+   - **Temperature: 0.3** (low = careful, consistent medical answers)
+   - **Support image: ON**
+   - **Accelerator: CPU** (the only one that works for this model)
+   - Top-K and Top-P: leave as they are
 5. After the import has finished, you may delete the copy in Download to free 4.7 GB.
 
 ### Step 4. Test it
 - Open MedGemma, choose **AI Chat**, and ask: *"What is the first-line treatment for uncomplicated falciparum malaria in Nigeria?"* Expected answer: an artemisinin-based combination (artemether-lumefantrine or artesunate-amodiaquine). The first answer takes 20 to 60 seconds.
-- Picture test: tap **+**, add a photo, and ask what it shows. Pictures take 5 to 15 minutes on the phone's processor. **Keep the app on screen** while it works.
+- Picture test: tap **+**, add a photo, and ask what it shows. Pictures take 5 to 15 minutes on the phone's processor. You can switch apps while it works.
 
 ## Tips
-- Long answers: keep the screen on and the app open. Charging helps.
+- Use **AI Chat**, not "Agent Skills" (MedGemma loops in Agent mode).
+- Answers keep running in the background: you can take a call or switch apps (a notification shows it is working). Swiping the app away from Recent apps stops the answer. Charging helps with long answers.
 - To change Max tokens later, delete the import and import again (the setting is fixed at import).
 - The app's own Hugging Face sign-in button does not work in this build. Always use **Import model**.
 

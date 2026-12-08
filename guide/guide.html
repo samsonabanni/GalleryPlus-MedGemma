@@ -56,7 +56,7 @@ Make a free account on <b>huggingface.co</b>. Open <code>litert-community/medgem
 <div class="step"><div class="num">3</div><div class="txt">
 <h2>Import it into the app</h2>
 Open <b>Gallery+ (MedGemma)</b> → <b>Models</b> → <b>Import model</b> (bottom right) → choose the <code>.litertlm</code> file from Download.<br>
-Set <b>Max tokens 16384</b>, <b>Temperature 0.3</b>, <b>Support image ON</b> → confirm. Wait for the copy to finish.
+Settings: <b>Max tokens 16384</b> · <b>Temperature 0.3</b> · <b>Support image ON</b> · Accelerator <b>CPU</b> · leave Top-K and Top-P as they are → <b>Import</b>. Wait for the copy to finish. (Max tokens is fixed at import: to change it, delete the model and import again.)
 </div>
 <svg class="phone" viewBox="0 0 118 150"><rect x="24" y="2" width="70" height="146" rx="11" fill="#191919"/><rect x="28" y="12" width="62" height="126" rx="5" fill="#fff"/>
 <text x="33" y="28" font-size="6.5" font-weight="bold">Import model</text>
@@ -69,7 +69,7 @@ Set <b>Max tokens 16384</b>, <b>Temperature 0.3</b>, <b>Support image ON</b> →
 <!-- STEP 4 -->
 <div class="step"><div class="num">4</div><div class="txt">
 <h2>Test it</h2>
-Tap <b>MedGemma → AI Chat</b> and ask: <i>"First-line treatment for uncomplicated falciparum malaria in Nigeria?"</i> A good answer names an ACT (artemether-lumefantrine or artesunate-amodiaquine). The first reply takes 20–60 s.<br>
+Tap <b>MedGemma → AI Chat</b> (not "Agent Skills", which loops with this model) and ask: <i>"First-line treatment for uncomplicated falciparum malaria in Nigeria?"</i> A good answer names an ACT (artemether-lumefantrine or artesunate-amodiaquine). The first reply takes 20–60 s.<br>
 Extras: type <code>pubmed: your question</code> for real papers; <b>+</b> adds a photo or a PDF.
 </div>
 <svg class="phone" viewBox="0 0 118 150"><rect x="24" y="2" width="70" height="146" rx="11" fill="#191919"/><rect x="28" y="12" width="62" height="126" rx="5" fill="#fff"/>
@@ -77,7 +77,7 @@ Extras: type <code>pubmed: your question</code> for real papers; <b>+</b> adds a
 <rect x="32" y="52" width="48" height="32" rx="5" fill="#f1f1f1"/><text x="56" y="62" font-size="5" text-anchor="middle">ACT:</text><text x="56" y="70" font-size="4.8" text-anchor="middle">artemether-</text><text x="56" y="77" font-size="4.8" text-anchor="middle">lumefantrine …</text>
 <rect x="32" y="116" width="54" height="13" rx="6.5" fill="none" stroke="#bbb"/><text x="38" y="125" font-size="8" fill="#257de0">+</text><text x="47" y="125" font-size="5" fill="#999">pubmed: …</text></svg></div>
 
-<div class="warn"><b>Keep the app on screen while it answers.</b> Photos take 5–15 minutes because the phone does all the work itself. Charging helps. After a successful import, you can delete the 4.7 GB copy in Download.<br>
+<div class="warn"><b>It keeps answering in the background:</b> you can take a call or switch apps; a notification shows it is still working. Do not swipe it away from Recent apps, which stops the answer. Photos take 5–15 minutes because the phone does all the work itself; charging helps. After a successful import, you can delete the 4.7 GB copy in Download.<br>
 <b>Not a medical device:</b> MedGemma can be wrong. Use it for learning and as a second opinion, never as the only basis for treatment.</div>
 <p class="foot">Gallery+ is Google AI Edge Gallery 1.0.23 (Apache 2.0) rebuilt with the LiteRT-LM 0.20.1 engine so it can run MedGemma 2. Full instructions and source changes: see the README on the GitHub page.</p>
 </div></body></html>
